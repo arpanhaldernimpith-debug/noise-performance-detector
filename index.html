@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Noise Performance Calculator & Modulator Simulator</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header>
+        <div class="logo-container">
+            <div class="logo-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                </svg>
+            </div>
+            <div>
+                <h1>Noise Performance Calculator</h1>
+                <span class="header-tagline">DSB & SSB SNR Modulator Simulation</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="app-container">
+        <!-- Sidebar Controls -->
+        <aside class="control-panel">
+            <h2 class="section-title">Modulation Scheme</h2>
+            <div class="control-item" style="margin-bottom: 0.5rem;">
+                <label class="control-label" for="active-scheme">Active Sim Scheme</label>
+                <select id="active-scheme">
+                    <option value="dsb-tc" selected>DSB-TC (AM with Carrier)</option>
+                    <option value="dsb-sc">DSB-SC (Suppressed Carrier)</option>
+                    <option value="ssb-tc">SSB-TC (SSB with Carrier)</option>
+                    <option value="ssb-sc">SSB-SC (Suppressed Carrier)</option>
+                </select>
+            </div>
+
+            <h2 class="section-title">Message Parameter</h2>
+            <div class="control-group">
+                <div class="control-item">
+                    <label class="control-label" for="msg-shape">Message Waveform</label>
+                    <select id="msg-shape">
+                        <option value="sine" selected>Sine Wave</option>
+                        <option value="square">Square Wave</option>
+                        <option value="triangle">Triangle Wave</option>
+                        <option value="multitone">Multi-Tone (2 Frequencies)</option>
+                    </select>
+                </div>
+                <div class="control-item message-slider">
+                    <div class="control-label">
+                        <span>Amplitude (A<sub>m</sub>)</span>
+                        <span class="control-value"><span id="val-am">1.0</span> V</span>
+                    </div>
+                    <input type="range" id="param-am" min="0.1" max="2.0" step="0.1" value="1.0">
+                </div>
+                <div class="control-item message-slider">
+                    <div class="control-label">
+                        <span>Frequency (f<sub>m</sub>)</span>
+                        <span class="control-value"><span id="val-fm">100</span> Hz</span>
+                    </div>
+                    <input type="range" id="param-fm" min="10" max="500" step="10" value="100">
+                </div>
+            </div>
+
+            <h2 class="section-title">Carrier Parameter</h2>
+            <div class="control-group">
+                <div class="control-item carrier-slider">
+                    <div class="control-label">
+                        <span>Amplitude (A<sub>c</sub>)</span>
+                        <span class="control-value"><span id="val-ac">2.0</span> V</span>
+                    </div>
+                    <input type="range" id="param-ac" min="0.5" max="5.0" step="0.1" value="2.0">
+                </div>
+                <div class="control-item carrier-slider">
+                    <div class="control-label">
+                        <span>Frequency (f<sub>c</sub>)</span>
+                        <span class="control-value"><span id="val-fc">1.5</span> kHz</span>
+                    </div>
+                    <input type="range" id="param-fc" min="1.0" max="10.0" step="0.5" value="1.5">
+                </div>
+            </div>
+
+            <h2 class="section-title">Modulator Index</h2>
+            <div class="control-group">
+                <div class="control-item mod-index-slider">
+                    <div class="control-label">
+                        <span>Index (&mu;)</span>
+                        <span class="control-value"><span id="val-mu">0.50</span></span>
+                    </div>
+                    <input type="range" id="param-mu" min="0.0" max="1.5" step="0.05" value="0.5">
+                </div>
+                <small style="color: var(--text-muted); font-size: 0.75rem; line-height: 1.3;">
+                    Note: &mu; influences DSB-TC and SSB-TC power efficiency. Values > 1.0 result in overmodulation.
+                </small>
+            </div>
+
+            <h2 class="section-title">Channel & Noise</h2>
+            <div class="control-group">
+                <div class="control-item noise-slider">
+                    <div class="control-label">
+                        <span>PSD (N<sub>0</sub>)</span>
+                        <span class="control-value"><span id="val-n0">10.0</span> &mu;W/Hz</span>
+                    </div>
+                    <input type="range" id="param-n0" min="0.0" max="100.0" step="1.0" value="10.0">
+                </div>
+                <div class="control-item">
+                    <div class="control-label">
+                        <span>Message Bandwidth (W)</span>
+                        <span class="control-value" id="val-w">100 Hz</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Right Side Visualization Area -->
+        <section class="visualization-panel">
+            <nav class="tabs-navigation">
+                <button class="tab-btn active" data-tab="dashboard">Performance Dashboard</button>
+                <button class="tab-btn" data-tab="simulator">Waveform Simulator</button>
+                <button class="tab-btn" data-tab="theory">Theory & Math</button>
+            </nav>
+
+            <!-- Tab 1: Dashboard -->
+            <div class="tab-content active" id="tab-dashboard">
+                <div class="comparison-grid">
+                    <!-- DSB-TC Card -->
+                    <div class="compare-card card-dsb-tc">
+                        <div class="card-header">
+                            <span class="card-title">DSB-TC (AM)</span>
+                            <span class="card-badge">Conventional</span>
+                        </div>
+                        <div class="metrics-list">
+                            <div class="metric-row">
+                                <span class="metric-label">Bandwidth (B<sub>T</sub>)</span>
+                                <span class="metric-value"><span id="dsb-tc-bw">200</span> Hz</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Transmitted Power (P<sub>T</sub>)</span>
+                                <span class="metric-value"><span id="dsb-tc-power">0.00</span> W</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Figure of Merit (FOM)</span>
+                                <span class="fom-badge fom-less" id="dsb-tc-fom-badge">&mu;<sup>2</sup>/(2+&mu;<sup>2</sup>)</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">FOM Numerical</span>
+                                <span class="metric-value" id="dsb-tc-fom-num">0.11</span>
+                            </div>
+                            <div class="snr-highlight">
+                                <span class="snr-highlight-label">Output SNR</span>
+                                <span class="snr-value" id="dsb-tc-snr">0.00 dB</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- DSB-SC Card -->
+                    <div class="compare-card card-dsb-sc">
+                        <div class="card-header">
+                            <span class="card-title">DSB-SC</span>
+                            <span class="card-badge">Suppressed Carrier</span>
+                        </div>
+                        <div class="metrics-list">
+                            <div class="metric-row">
+                                <span class="metric-label">Bandwidth (B<sub>T</sub>)</span>
+                                <span class="metric-value"><span id="dsb-sc-bw">200</span> Hz</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Transmitted Power (P<sub>T</sub>)</span>
+                                <span class="metric-value"><span id="dsb-sc-power">0.00</span> W</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Figure of Merit (FOM)</span>
+                                <span class="fom-badge fom-unity">1.00 (Unity)</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">FOM Numerical</span>
+                                <span class="metric-value">1.00</span>
+                            </div>
+                            <div class="snr-highlight">
+                                <span class="snr-highlight-label">Output SNR</span>
+                                <span class="snr-value" id="dsb-sc-snr">0.00 dB</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SSB-TC Card -->
+                    <div class="compare-card card-ssb-tc">
+                        <div class="card-header">
+                            <span class="card-title">SSB-TC</span>
+                            <span class="card-badge">SSB + Carrier</span>
+                        </div>
+                        <div class="metrics-list">
+                            <div class="metric-row">
+                                <span class="metric-label">Bandwidth (B<sub>T</sub>)</span>
+                                <span class="metric-value"><span id="ssb-tc-bw">100</span> Hz</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Transmitted Power (P<sub>T</sub>)</span>
+                                <span class="metric-value"><span id="ssb-tc-power">0.00</span> W</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Figure of Merit (FOM)</span>
+                                <span class="fom-badge fom-less" id="ssb-tc-fom-badge">&mu;<sup>2</sup>/(1+&mu;<sup>2</sup>)</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">FOM Numerical</span>
+                                <span class="metric-value" id="ssb-tc-fom-num">0.20</span>
+                            </div>
+                            <div class="snr-highlight">
+                                <span class="snr-highlight-label">Output SNR</span>
+                                <span class="snr-value" id="ssb-tc-snr">0.00 dB</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SSB-SC Card -->
+                    <div class="compare-card card-ssb-sc">
+                        <div class="card-header">
+                            <span class="card-title">SSB-SC</span>
+                            <span class="card-badge">Suppressed Carrier</span>
+                        </div>
+                        <div class="metrics-list">
+                            <div class="metric-row">
+                                <span class="metric-label">Bandwidth (B<sub>T</sub>)</span>
+                                <span class="metric-value"><span id="ssb-sc-bw">100</span> Hz</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Transmitted Power (P<sub>T</sub>)</span>
+                                <span class="metric-value"><span id="ssb-sc-power">0.00</span> W</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Figure of Merit (FOM)</span>
+                                <span class="fom-badge fom-unity">1.00 (Unity)</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">FOM Numerical</span>
+                                <span class="metric-value">1.00</span>
+                            </div>
+                            <div class="snr-highlight">
+                                <span class="snr-highlight-label">Output SNR</span>
+                                <span class="snr-value" id="ssb-sc-snr">0.00 dB</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Reference Table Info -->
+                <div class="theory-layout" style="margin-top: 1rem; padding: 1.5rem;">
+                    <div class="theory-section">
+                        <h2>Key Analysis Metrics (at constant Channel noise power N<sub>0</sub>W)</h2>
+                        <p style="margin-bottom: 0.5rem;">
+                            The channel reference SNR is defined as <strong>SNR<sub>C</sub> = P<sub>R</sub> / (N<sub>0</sub> W)</strong>, where P<sub>R</sub> is the received power.
+                            Under the coherent demodulation assumption, output SNR is <strong>SNR<sub>O</sub> = FOM &times; SNR<sub>C</sub></strong>.
+                        </p>
+                        <div style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
+                                <thead>
+                                    <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-primary);">
+                                        <th style="padding: 0.75rem 0.5rem;">Modulation Scheme</th>
+                                        <th style="padding: 0.75rem 0.5rem;">Transmission Bandwidth</th>
+                                        <th style="padding: 0.75rem 0.5rem;">Power Formula (Sinusoidal)</th>
+                                        <th style="padding: 0.75rem 0.5rem;">Figure of Merit (FOM)</th>
+                                        <th style="padding: 0.75rem 0.5rem;">Max FOM (&mu; = 1)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.03); color: var(--text-secondary);">
+                                        <td style="padding: 0.75rem 0.5rem; font-weight: 600; color: var(--carrier-color);">DSB-TC (AM)</td>
+                                        <td style="padding: 0.75rem 0.5rem;">2 W</td>
+                                        <td style="padding: 0.75rem 0.5rem;">P<sub>c</sub>(1 + &mu;<sup>2</sup>/2)</td>
+                                        <td style="padding: 0.75rem 0.5rem;">&mu;<sup>2</sup> / (2 + &mu;<sup>2</sup>)</td>
+                                        <td style="padding: 0.75rem 0.5rem;">1/3 (33.3% or -4.77 dB)</td>
+                                    </tr>
+                                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.03); color: var(--text-secondary);">
+                                        <td style="padding: 0.75rem 0.5rem; font-weight: 600; color: var(--message-color);">DSB-SC</td>
+                                        <td style="padding: 0.75rem 0.5rem;">2 W</td>
+                                        <td style="padding: 0.75rem 0.5rem;">P<sub>c</sub> &mu;<sup>2</sup>/2</td>
+                                        <td style="padding: 0.75rem 0.5rem;">1.00</td>
+                                        <td style="padding: 0.75rem 0.5rem;">1.00 (100% or 0 dB)</td>
+                                    </tr>
+                                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.03); color: var(--text-secondary);">
+                                        <td style="padding: 0.75rem 0.5rem; font-weight: 600; color: var(--modulated-color);">SSB-TC</td>
+                                        <td style="padding: 0.75rem 0.5rem;">W</td>
+                                        <td style="padding: 0.75rem 0.5rem;">P<sub>c</sub>(1 + &mu;<sup>2</sup>)</td>
+                                        <td style="padding: 0.75rem 0.5rem;">&mu;<sup>2</sup> / (1 + &mu;<sup>2</sup>)</td>
+                                        <td style="padding: 0.75rem 0.5rem;">1/2 (50% or -3.01 dB)</td>
+                                    </tr>
+                                    <tr style="color: var(--text-secondary);">
+                                        <td style="padding: 0.75rem 0.5rem; font-weight: 600; color: var(--demod-color);">SSB-SC</td>
+                                        <td style="padding: 0.75rem 0.5rem;">W</td>
+                                        <td style="padding: 0.75rem 0.5rem;">P<sub>c</sub> &mu;<sup>2</sup></td>
+                                        <td style="padding: 0.75rem 0.5rem;">1.00</td>
+                                        <td style="padding: 0.75rem 0.5rem;">1.00 (100% or 0 dB)</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Modulator Simulator -->
+            <div class="tab-content" id="tab-simulator">
+                <div class="simulator-layout">
+                    <div class="sim-controls">
+                        <button class="btn" id="btn-play-pause">
+                            <span id="play-pause-icon">&#9616;&#9616;</span> <span id="play-pause-text">Pause</span>
+                        </button>
+                        <button class="btn btn-secondary" id="btn-zoom-in">Zoom In</button>
+                        <button class="btn btn-secondary" id="btn-zoom-out">Zoom Out</button>
+                        <div style="margin-left: auto; display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 0.8rem; color: var(--text-secondary);">Simulation Status:</span>
+                            <span class="fom-badge fom-unity" id="sim-status" style="font-size: 0.75rem; padding: 0.15rem 0.4rem;">RUNNING</span>
+                        </div>
+                    </div>
+
+                    <div class="waveform-container">
+                        <!-- Waveform 1: Message and Carrier -->
+                        <div class="waveform-card">
+                            <div class="waveform-card-header">
+                                <div class="waveform-title">
+                                    <span class="waveform-dot dot-message"></span>
+                                    <span>Message m(t) &amp; Carrier c(t)</span>
+                                </div>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);" id="wave-legend-1">Cyan: Message | Amber: Carrier</span>
+                            </div>
+                            <div class="canvas-wrapper">
+                                <canvas id="canvas-msg-carrier"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Waveform 2: Modulated with and without noise -->
+                        <div class="waveform-card">
+                            <div class="waveform-card-header">
+                                <div class="waveform-title">
+                                    <span class="waveform-dot dot-modulated"></span>
+                                    <span>Modulated Signal s(t) &amp; Noisy Signal r(t)</span>
+                                </div>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);" id="wave-legend-2">Purple: Modulated | Red: Noisy Channel Signal</span>
+                            </div>
+                            <div class="canvas-wrapper">
+                                <canvas id="canvas-modulated-noisy"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Waveform 3: Demodulated vs Original Message -->
+                        <div class="waveform-card">
+                            <div class="waveform-card-header">
+                                <div class="waveform-title">
+                                    <span class="waveform-dot dot-demod"></span>
+                                    <span>Demodulated Signal y<sub>d</sub>(t) vs Message m(t)</span>
+                                </div>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);" id="wave-legend-3">Green: Recovered | Cyan: Reference</span>
+                            </div>
+                            <div class="canvas-wrapper">
+                                <canvas id="canvas-demodulated"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: Theory & Math -->
+            <div class="tab-content" id="tab-theory">
+                <div class="theory-layout">
+                    <div class="theory-section">
+                        <h2>Double Sideband Transmitted Carrier (DSB-TC / AM)</h2>
+                        <p>
+                            Conventional Amplitude Modulation transmits the carrier along with both sidebands. While envelope detection can demodulate it easily, it is highly power inefficient.
+                        </p>
+                        <div class="equation-box">
+                            s(t) = A_c [1 + &mu; m(t)] cos(2&pi; f_c t)<br>
+                            Received Power (P_R): P_c (1 + &mu;^2 P_m) where P_c = A_c^2/2<br>
+                            Output SNR: SNR_O = SNR_C &times; [&mu;^2 P_m / (1 + &mu;^2 P_m)]<br>
+                            Figure of Merit (FOM): &mu;^2 P_m / (1 + &mu;^2 P_m)
+                        </div>
+                    </div>
+
+                    <div class="theory-section">
+                        <h2>Double Sideband Suppressed Carrier (DSB-SC)</h2>
+                        <p>
+                            By removing the carrier component, DSB-SC transmits only the information-bearing sidebands. This results in 100% power efficiency for the sidebands but requires a coherent (synchronous) demodulator.
+                        </p>
+                        <div class="equation-box">
+                            s(t) = A_c &mu; m(t) cos(2&pi; f_c t)<br>
+                            Received Power (P_R): P_c &mu;^2 P_m<br>
+                            Output SNR: SNR_O = SNR_C = P_R / (N_0 W)<br>
+                            Figure of Merit (FOM): 1.00
+                        </div>
+                    </div>
+
+                    <div class="theory-section">
+                        <h2>Single Sideband Transmitted Carrier (SSB-TC)</h2>
+                        <p>
+                            SSB-TC saves 50% bandwidth by transmitting only one sideband (using the Hilbert transform to cancel out the other) while retaining a carrier component to enable simplified envelope detection.
+                        </p>
+                        <div class="equation-box">
+                            s(t) = A_c cos(2&pi; f_c t) + A_c &mu; [ m(t) cos(2&pi; f_c t) - m̂(t) sin(2&pi; f_c t) ]<br>
+                            Received Power (P_R): P_c (1 + 2 &mu;^2 P_m)<br>
+                            Output SNR: SNR_O = SNR_C &times; [2 &mu;^2 P_m / (1 + 2 &mu;^2 P_m)]<br>
+                            Figure of Merit (FOM): 2 &mu;^2 P_m / (1 + 2 &mu;^2 P_m)
+                        </div>
+                    </div>
+
+                    <div class="theory-section">
+                        <h2>Single Sideband Suppressed Carrier (SSB-SC)</h2>
+                        <p>
+                            SSB-SC is the most bandwidth and power efficient analog linear modulation scheme. It suppresses both the carrier and one of the sidebands, allocating all power to the single sideband. It achieves a Figure of Merit of 1 but requires complex coherent demodulation.
+                        </p>
+                        <div class="equation-box">
+                            s(t) = A_c &mu; [ m(t) cos(2&pi; f_c t) - m̂(t) sin(2&pi; f_c t) ]<br>
+                            Received Power (P_R): P_c 2 &mu;^2 P_m<br>
+                            Output SNR: SNR_O = SNR_C = P_R / (N_0 W)<br>
+                            Figure of Merit (FOM): 1.00
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
